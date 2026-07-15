@@ -1,0 +1,89 @@
+{
+  "_comment": "Anthropic Messages API tool definitions for the PowerPlanner agent. Pass these as the `tools` array. Tools tagged 'backed_by' in their description are fulfilled by an MCP server or the RAG layer; your loop routes each tool_use to the right executor. If you connect the MCP servers as native MCP connectors instead, those tool schemas are injected automatically and you can drop them from here.",
+  "tools": [
+    {
+      "name": "get_outage_schedule",
+      "description": "Backed by: PowerPlanner MCP. Return the scheduled electricity outage windows for a township on a given date. Times are local Myanmar time (UTC+6:30), 24h HH:MM. Call this first to learn when power will be off.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "township": { "type": "string", "description": "Township name, e.g. 'Hlaing'" },
+          "date": { "type": "string", "description": "Date as YYYY-MM-DD" }
+        },
+        "required": ["township", "date"]
+      }
+    },
+    {
+      "name": "get_crowd_status",
+      "description": "Backed by: PowerPlanner MCP. Return the best current view of power state for a township, blending the official schedule with recent crowd reports. Prefer this over get_outage_schedule when you need the ACTUAL current state, not just the plan.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "township": { "type": "string", "description": "Township to check" }
+        },
+        "required": ["township"]
+      }
+    },
+    {
+      "name": "report_live_outage",
+      "description": "Backed by: PowerPlanner MCP. Record a crowd report that power is currently OUT or RESTORED in a township. Call this when the user tells you the real-time power state.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "township": { "type": "string" },
+          "status": { "type": "string", "enum": ["out", "restored"] },
+          "note": { "type": "string", "description": "Optional note" }
+        },
+        "required": ["township", "status"]
+      }
+    },
+    {
+      "name": "read_calendar",
+      "description": "Backed by: Google Calendar MCP. Return the user's events for a given date so you can detect conflicts with outage windows.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "description": "Date as YYYY-MM-DD" }
+        },
+        "required": ["date"]
+      }
+    },
+    {
+      "name": "create_reminder",
+      "description": "Backed by: Google Calendar MCP. Create a timed reminder on the user's calendar (e.g. 'charge power bank' 30 min before a cut). Use for proactive prep actions.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datetime": { "type": "string", "description": "ISO 8601 local datetime for the reminder" },
+          "message": { "type": "string", "description": "Short reminder text, in the user's language" }
+        },
+        "required": ["datetime", "message"]
+      }
+    },
+    {
+      "name": "draft_reschedule",
+      "description": "Propose moving a calendar event that falls inside an outage window to a powered time slot. This DRAFTS a suggestion for the user to approve; it does not silently move the event.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "event_title": { "type": "string" },
+          "current_time": { "type": "string", "description": "ISO 8601 datetime of the current slot" },
+          "proposed_time": { "type": "string", "description": "ISO 8601 datetime of the suggested new slot" },
+          "reason": { "type": "string", "description": "Why the move is suggested" }
+        },
+        "required": ["event_title", "current_time", "proposed_time", "reason"]
+      }
+    },
+    {
+      "name": "retrieve_knowledge",
+      "description": "Backed by: RAG (pgvector). Retrieve coping knowledge relevant to a query: appliance power draw, device charging times, generator fuel estimates, safe-charging practices. Use when you need a fact to plan well, rather than guessing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "What you need to know, e.g. 'how long to fully charge a 20000mAh power bank'" }
+        },
+        "required": ["query"]
+      }
+    }
+  ]
+}

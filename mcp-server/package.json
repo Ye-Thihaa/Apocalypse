@@ -1,0 +1,24 @@
+{
+  "name": "powerplanner-mcp",
+  "version": "0.1.0",
+  "description": "Custom MCP server exposing outage schedule + crowd status for PowerPlanner",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": { "powerplanner-mcp": "dist/index.js" },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "clean": "rm -rf dist"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
