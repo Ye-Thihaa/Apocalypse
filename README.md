@@ -1,74 +1,54 @@
-# PowerPlanner — hackathon starter kit
+# PowerPlanner — MCP and agent prototype
 
-An autonomous agent that plans your day around electricity outages, using RAG for
-coping knowledge and two MCP servers (Google Calendar + a custom one you own) for
-real actions.
+PowerPlanner is a hackathon starter with a stdio MCP outage server and alternative agent loops; schedules and crowd data are in-memory fixtures.
 
-```
-powerplanner-starter/
-├── agent/
-│   ├── tools.json         # Anthropic Messages API tool definitions
-│   ├── system-prompt.md   # the agent's system prompt (plan-act-adapt loop)
-│   └── agent-loop.ts      # minimal tool-use loop wiring tools + prompt + executors
-└── mcp-server/            # custom PowerPlanner MCP server (stdio)
-    ├── src/index.ts       # 3 tools: get_outage_schedule, report_live_outage, get_crowd_status
-    ├── src/db.ts          # in-memory mock store — swap for Prisma/Postgres later
-    ├── package.json
-    └── tsconfig.json
-```
+**Status:** Prototype or proof of concept. Source reviewed on 29 November 2026 at `bb743111c3b7`. This status does not imply production readiness.
 
-## 1. Run the custom MCP server
+[Architecture](docs/architecture.md) · [Development log](docs/development-log.md) · [Design decisions](docs/design-decisions.md) · [Security](docs/security.md) · [Earlier project reference](docs/project-reference.md)
 
-```bash
+## What is implemented
+
+| Location | Responsibility |
+|---|---|
+| [mcp-server/src/index.ts](mcp-server/src/index.ts) | Three MCP tools over stdio |
+| [mcp-server/src/db.ts](mcp-server/src/db.ts) | In-memory schedule and crowd reports |
+| [agent/mcp-client.ts](agent/mcp-client.ts) | Lazy MCP client connection |
+| [agent/agent-loop-openrouter.ts](agent/agent-loop-openrouter.ts) | Outage tool calls via MCP |
+| [agent/agent-loop-gemini.ts](agent/agent-loop-gemini.ts) | Alternative loop with mocked executors |
+| [agent/tools.json](agent/tools.json) | Tool definitions |
+
+**Stack:** TypeScript, MCP SDK, Zod, Google GenAI/OpenRouter clients.
+
+## Setup and run
+
+Commands below start in the repository root unless an explicit directory change is shown.
+
+The MCP server can be inspected without an LLM API key. Agent loops require provider credentials and make external requests; they were not executed. The Anthropic loop imports a package absent from agent/package.json.
+
+```powershell
 cd mcp-server
-npm install
-npm run dev        # runs on stdio; logs to stderr
+npm.cmd ci
+npm.cmd run build
+npm.cmd run dev
 ```
 
-To try it inside Claude Desktop, build it and add to the MCP config:
+## Verification
 
-```bash
-npm run build
-```
+mcp-server has a TypeScript build script. The agent test script deliberately exits with 'no test specified'. No application test suite was found.
 
-```json
-{ "mcpServers": {
-    "powerplanner": { "command": "node", "args": ["<abs-path>/mcp-server/dist/index.js"] }
-} }
-```
+Runtime tests were not rerun for this repository during the documentation audit. Commands and source paths were checked against the snapshot; environment-dependent behavior remains unverified.
 
-Then ask Claude Desktop: *"What's the outage schedule for Hlaing on 2026-07-18?"*
+## Known limitations
 
-## 2. Run the agent loop
+- The OpenRouter loop connects the outage tools to MCP, but calendar/reminder/knowledge actions remain mocked.
+- No persistent database, production RAG pipeline or dashboard is present in the inspected source.
+- getCrowdStatus mixes a UTC calendar date with host-local time.
+- The repository tracks node_modules.
 
-```bash
-cd agent
-npm init -y && npm i @anthropic-ai/sdk
-ANTHROPIC_API_KEY=sk-... npx tsx agent-loop.ts
-```
+## Proposed next step
 
-Out of the box the tool executors are mocked, so it runs with no other setup and
-you can see the full reason -> act flow immediately. Then wire the real backends
-in `executeTool`:
+Complete one deterministic MCP smoke test and label every mock; defer RAG/dashboard expansion until the basic flow is reliable.
 
-- `get_outage_schedule` / `get_crowd_status` / `report_live_outage` → an MCP client
-  call to the PowerPlanner server above
-- `read_calendar` / `create_reminder` → the Google Calendar MCP server
-- `retrieve_knowledge` → a pgvector similarity query over your knowledge base
+## License
 
-## 3. What to build on top
-
-- Replace `mcp-server/src/db.ts` with Prisma queries against Postgres.
-- Add the RAG ingestion step: parse messy outage posts/PDFs into the schedule table,
-  and embed coping docs into pgvector for `retrieve_knowledge`.
-- Build the Next.js dashboard: schedule view, plan view, and a live reasoning-trace
-  panel fed by the text blocks the agent emits each turn.
-
-## Notes
-
-- Built on the stable MCP SDK v1.x (`@modelcontextprotocol/sdk`). The v2 beta
-  (`@modelcontextprotocol/server`) targets the 2026-07-28 spec and stabilizes
-  July 28 — after the hackathon — so v1 is the safe choice for now.
-- `agent-loop.ts` uses `claude-sonnet-4-6`; change the model string as you like.
-- The MCP server writes protocol JSON to stdout, so all its logging goes to stderr.
-  Keep it that way or you'll corrupt the JSON-RPC stream.
+No project license file is present at the repository root in this snapshot. No new license has been selected; retain all existing third-party notices.
